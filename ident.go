@@ -249,6 +249,14 @@ func newSelectionFromMap(expr map[string]interface{}, noCollapseWS bool) (*Selec
 		var all bool
 		if strings.Contains(key, "|") {
 			bits := strings.Split(key, "|")
+			if len(bits) == 2 && bits[0] != "" && bits[1] == "cidr" {
+				m, err := newCIDRMatcher(pattern)
+				if err != nil {
+					return nil, fmt.Errorf("selection key %s: %w", key, err)
+				}
+				sel.S = append(sel.S, SelectionStringItem{Key: bits[0], Pattern: m})
+				continue
+			}
 			// allow support for longer chaining later on; simplifies specifier validation as well (I think)
 			for _, curBit := range bits[1:] {
 				// excepting 'all', the supported modifiers are mutually exclusive; last one wins
