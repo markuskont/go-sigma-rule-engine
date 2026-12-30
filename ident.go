@@ -141,8 +141,9 @@ type SelectionStringItem struct {
 }
 
 type Selection struct {
-	N []SelectionNumItem
-	S []SelectionStringItem
+	comparisons []comparison
+	N           []SelectionNumItem
+	S           []SelectionStringItem
 	stats
 }
 
@@ -210,6 +211,15 @@ func (s Selection) Match(msg Event) (bool, bool) {
 			}
 		}
 	}
+	for _, c := range s.comparisons {
+		value, ok := msg.Select(c.key)
+		if !ok {
+			return false, false
+		}
+		if !c.matches(value) {
+			return false, true
+		}
+	}
 	for _, v := range s.S {
 		val, ok := msg.Select(v.Key)
 		if !ok {
@@ -244,6 +254,7 @@ func (s *Selection) incrementMismatchCount() *Selection {
 
 func newSelectionFromMap(expr map[string]interface{}, noCollapseWS bool) (*Selection, error) {
 	sel := &Selection{S: make([]SelectionStringItem, 0)}
+fields:
 	for key, pattern := range expr {
 		var mod TextPatternModifier
 		var all bool
@@ -253,6 +264,13 @@ func newSelectionFromMap(expr map[string]interface{}, noCollapseWS bool) (*Selec
 			for _, curBit := range bits[1:] {
 				// excepting 'all', the supported modifiers are mutually exclusive; last one wins
 				switch curBit {
+				case "gt", "gte", "lt", "lte":
+					n, ok := measurementValue(pattern)
+					if !ok || len(bits) != 2 || bits[0] == "" {
+						return nil, fmt.Errorf("invalid numeric comparison for %s", key)
+					}
+					sel.comparisons = append(sel.comparisons, comparison{key: bits[0], op: curBit, threshold: n})
+					continue fields
 				case "startswith":
 					mod = TextPatternPrefix
 				case "endswith":
