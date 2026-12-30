@@ -37,7 +37,7 @@ func TestCIDR(t *testing.T) {
 }
 func TestInvalidCIDR(t *testing.T) {
 	for _, v := range []interface{}{12, "192.0.2.0/33", []interface{}{}, []interface{}{"::1/128", false}, []interface{}{"::1/128", "invalid"}} {
-		if _, err := NewSelectionBranch(map[string]interface{}{"ip|cidr": v}, false); err == nil {
+		if _, err := NewSelectionBranch(map[interface{}]interface{}{"ip|cidr": v}, false); err == nil {
 			t.Errorf("accepted %v", v)
 		}
 	}
