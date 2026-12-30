@@ -188,30 +188,19 @@ func extractGroup(rx <-chan Item) []Item {
 }
 
 func extractAndBuildBranches(d Detection, g *glob.Glob, noCollapseWS bool) ([]Branch, error) {
-	vals, err := extractWildcardIdents(d, g)
-	if err != nil {
-		return nil, err
-	}
-	rules := make(NodeSimpleAnd, len(vals))
-	for i, v := range vals {
-		b, err := newRuleFromIdent(v, identSelection, noCollapseWS)
-		if err != nil {
-			return nil, err
-		}
-		rules[i] = b
-	}
-	return rules, nil
-}
-
-func extractWildcardIdents(d Detection, g *glob.Glob) ([]interface{}, error) {
 	if g == nil {
 		return nil, fmt.Errorf("passed glob was nil (failed to compile)")
 	}
-	rules := make([]interface{}, 0)
-	for k, v := range d {
-		if (*g).Match(k) {
-			rules = append(rules, v)
+	rules := make([]Branch, 0)
+	for k, v := range d.Extract() {
+		if !(*g).Match(k) {
+			continue
 		}
+		b, err := newRuleFromIdent(v, checkIdentType(k, v), noCollapseWS)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, b)
 	}
 	if len(rules) == 0 {
 		return nil, fmt.Errorf("ident did not match any values")
