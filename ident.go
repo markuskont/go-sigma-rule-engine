@@ -105,6 +105,13 @@ func NewKeyword(expr interface{}, noCollapseWS bool) (*Keyword, error) {
 			}
 		}
 		switch v := k; {
+		case v == reflect.Int:
+			// Match whole keyword values. A numeric 6 should not match 60.
+			terms := make([]string, len(val))
+			for i, n := range val {
+				terms[i] = strconv.FormatInt(reflect.ValueOf(n).Int(), 10)
+			}
+			return newStringKeyword(TextPatternNone, false, noCollapseWS, terms...)
 		case v == reflect.String:
 			return newStringKeyword(TextPatternKeyword, false, noCollapseWS, castIfaceToString(val)...)
 		default:
