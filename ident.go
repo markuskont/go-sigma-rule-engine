@@ -27,7 +27,23 @@ const (
 	identKeyword
 )
 
+// A fieldless |all applies to keyword searches, regardless of the identifier name.
+func allKeywords(data interface{}) (interface{}, bool) {
+	switch m := data.(type) {
+	case map[interface{}]interface{}:
+		v, ok := m["|all"]
+		return v, ok && len(m) == 1
+	case map[string]interface{}:
+		v, ok := m["|all"]
+		return v, ok && len(m) == 1
+	}
+	return nil, false
+}
+
 func checkIdentType(name string, data interface{}) identType {
+	if _, ok := allKeywords(data); ok {
+		return identKeyword
+	}
 	t := reflectIdentKind(data)
 	if strings.HasPrefix(name, "keyword") {
 		if data == nil {
@@ -63,6 +79,25 @@ func reflectIdentKind(data interface{}) identType {
 func newRuleFromIdent(rule interface{}, kind identType, noCollapseWS bool) (Branch, error) {
 	switch kind {
 	case identKeyword:
+		if raw, ok := allKeywords(rule); ok {
+			words, ok := raw.([]interface{})
+			if !ok || len(words) == 0 {
+				return nil, ErrInvalidKeywordConstruct{Expr: raw}
+			}
+			branches := make(NodeSimpleAnd, 0, len(words))
+			for _, word := range words {
+				text, ok := word.(string)
+				if !ok {
+					return nil, ErrInvalidKeywordConstruct{Expr: raw}
+				}
+				b, err := NewKeyword([]string{text}, noCollapseWS)
+				if err != nil {
+					return nil, err
+				}
+				branches = append(branches, b)
+			}
+			return branches.Reduce(), nil
+		}
 		return NewKeyword(rule, noCollapseWS)
 	case identSelection:
 		return NewSelectionBranch(rule, noCollapseWS)
