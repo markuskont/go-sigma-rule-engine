@@ -3,6 +3,7 @@ package sigma
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -146,68 +147,46 @@ type Selection struct {
 	stats
 }
 
+// integerValue rejects fractional, unsupported and out-of-range values
+// before they can be truncated or wrapped into a matching integer.
+func integerValue(value interface{}) (int, bool) {
+	switch v := value.(type) {
+	case string:
+		n, err := strconv.Atoi(v)
+		return n, err == nil
+	case json.Number:
+		n, err := strconv.Atoi(v.String())
+		return n, err == nil
+	case float64:
+		n := int(v)
+		return n, float64(n) == v
+	case int:
+		return v, true
+	case int64:
+		return int(v), int64(int(v)) == v
+	case int32:
+		return int(v), true
+	case uint:
+		return int(v), v <= math.MaxInt
+	case uint32:
+		return int(v), uint64(v) <= math.MaxInt
+	case uint64:
+		return int(v), v <= math.MaxInt
+	default:
+		return 0, false
+	}
+}
+
 // Match implements Matcher
-// TODO - numeric and boolean pattern match
 func (s Selection) Match(msg Event) (bool, bool) {
 	for _, v := range s.N {
 		val, ok := msg.Select(v.Key)
 		if !ok {
 			return false, false
 		}
-		switch vt := val.(type) {
-		case string:
-			n, err := strconv.Atoi(vt)
-			if err != nil {
-				// TODO - better debugging
-				return false, true
-			}
-			if !v.Pattern.NumMatch(n) {
-				return false, true
-			}
-		case json.Number:
-			n, err := vt.Int64()
-			if err != nil {
-				// TODO - better debugging
-				return false, true
-			}
-			if !v.Pattern.NumMatch(int(n)) {
-				return false, true
-			}
-		case float64:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(int(vt)) {
-				return false, true
-			}
-		case int:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(vt) {
-				return false, true
-			}
-		case int64:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(int(vt)) {
-				return false, true
-			}
-		case int32:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(int(vt)) {
-				return false, true
-			}
-		case uint:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(int(vt)) {
-				return false, true
-			}
-		case uint32:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(int(vt)) {
-				return false, true
-			}
-		case uint64:
-			// JSON numbers are all by spec float64 values
-			if !v.Pattern.NumMatch(int(vt)) {
-				return false, true
-			}
+		n, valid := integerValue(val)
+		if !valid || !v.Pattern.NumMatch(n) {
+			return false, true
 		}
 	}
 	for _, v := range s.S {
